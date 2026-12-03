@@ -1,0 +1,21 @@
+{
+  "name": "MMM-Birthdays",
+  "version": "1.0.0",
+  "description": "Hebrew (jewish) Birthdays date for MagicMirror2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/glissak/MMM-Birthdays.git"
+  },
+  "keywords": [
+    "MagicMirror",
+    "HebDate",
+    "HebrewBirthdays",
+    "Jewish"
+  ],
+  "author": "Gal Lissak",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/glissak/MMM-Birthdays/issues"
+  },
+  "homepage": "https://github.com/glissak/MMM-Birthdays#readme"
+}
