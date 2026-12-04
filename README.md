@@ -38,7 +38,6 @@ var HebMonth = { Tishrei: 1, Heshvan: 2, Kislev: 3, Teveth: 4, Shevat: 5, Adar_I
 | `eventes` | none | List of events (the option name is spelled this way). Each has `title`, `hebDate` (`year`, `month`, `day`), and optionally `symbol` (a Font Awesome icon name), `color` and `daysPeriod` |
 | `header` | `ארועים / ימי הולדת` | Title above the list |
 | `daysPeriod` | `3` | How many days before an event it starts to show, when the event does not set its own |
-| `updateInterval` | 1 hour | Refresh interval, in milliseconds |
 
 ## License
 

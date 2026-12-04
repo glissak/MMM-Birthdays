@@ -13,60 +13,49 @@ Module.register("MMM-Birthdays", {
 		header: "ארועים / ימי הולדת",
 		color: "white",
 		symbol: "calendar-check-o",
-		calendar: "heb",
 		title: "(ללא שם)",
-		daysPeriod: 3,
-		updateInterval: 60 * 60 * 1000, // every 1 hour
-		counter: 1
+		daysPeriod: 3
 	},
 
 	// Define required scripts.
-	getScrips: function () {
+	getScripts: function () {
 		return ["HebDate2.js", "moment.js", "moment-timezone.js"];
-	},
-
-	// Define styles.
-	getStyles: function () {
-		return ["MMM-HebDate.css", "HebDate2.js"];
 	},
 
 	// Define start sequence.
 	start: function () {
 		Log.info("Starting module: " + this.name);
-		this.scheduleUpdate(this.config.initialLoadDelay);
-		this.loaded = false;
+
+		var self = this;
+		this.day = this.now().format("YYYY-MM-DD");
+
+		// The list changes once a day: look at the clock every minute, redraw only when the date changes
+		setInterval(function () {
+			var day = self.now().format("YYYY-MM-DD");
+			if (day === self.day)
+				return;
+
+			self.day = day;
+			self.updateDom();
+		}, 60 * 1000);
 	},
 
-	getDom: function () {
-		var wrapper = document.createElement("div");
-
-		if (!this.loaded) {
-			wrapper.innerHTML = this.translate("LOADING");
-			wrapper.className = "dimmed light";
-			wrapper.style = "direction:rtl; text-align:center; background-color:black";
-		}
-
-		wrapper.style.fontSize = "18px";
-		wrapper.style.lineHeight = "20px";
-		wrapper.style.direction = "rtl";
-
-
+	now: function () {
 		var now = moment();
 		if (this.config.timezone) {
 			now.tz(this.config.timezone);
 		}
+		return now;
+	},
 
+	getDom: function () {
+		var self = this;
+		var wrapper = document.createElement("div");
+		var now = this.now();
 		var todayHebDate = new HebDate2({ CivDate: new Date(now.year(), now.month(), now.date()) });
 
-		var HTML = ""
-		HTML += '<header class="module-header" style="text-align:right;">' + (this.config.header || this.defaults.header) + '</header>';
-		HTML += '<table class="small calendar">';
-
-		var arrEventes = this.config.eventes.map(function (ev) { return ev });
-		for (var i=0; i<arrEventes.length; i++)
-			arrEventes[i].daysPeriod = arrEventes[i].daysPeriod || this.defaults.daysPeriod;
-
-		arrEventes = this.config.eventes.map(
+		// The events that fall within their daysPeriod, nearest first
+		var events = this.config.eventes.map(
 			function (ev) {
 				var eventHebDate = new HebDate2({ HebYear: ev.hebDate.year, HebMonth: ev.hebDate.month, HebDay: ev.hebDate.day });
 				var nextEventHebDate = new HebDate2({ HebYear: todayHebDate.getYear(), HebMonth: ev.hebDate.month, HebDay: ev.hebDate.day });
@@ -77,73 +66,60 @@ Module.register("MMM-Birthdays", {
 					daysDiff = eventHebDate.DayDiff(nextEventHebDate, todayHebDate);
 				}
 
-				if (ev.daysPeriod < daysDiff)
-					return;
+				if ((ev.daysPeriod || self.config.daysPeriod) < daysDiff)
+					return null;
 
-				ev.eventHebDate = eventHebDate;
-				ev.nextEventHebDate = nextEventHebDate;
-				ev.daysDiff = daysDiff;
-				ev.yearsDiff = ev.nextEventHebDate.getYear() - eventHebDate.getYear();
-
-				return ev;
+				return {
+					ev: ev,
+					eventHebDate: eventHebDate,
+					daysDiff: daysDiff,
+					yearsDiff: nextEventHebDate.getYear() - eventHebDate.getYear()
+				};
 			}
 		)
-		.filter(function (ev) { return ev != undefined; } )
+		.filter(function (event) { return event !== null; })
 		.sort(function (a, b) { return a.daysDiff - b.daysDiff; });
 
-		HTML += arrEventes.map(
-			function (ev) {
-				var daysDiffLabel = "בעוד " + ev.daysDiff + " ימים";
-				if (ev.daysDiff == 0)
+		if (events.length == 0)
+			return wrapper;
+
+		wrapper.style.fontSize = "18px";
+		wrapper.style.lineHeight = "20px";
+		wrapper.style.direction = "rtl";
+
+		var HTML = '<header class="module-header" style="text-align:right;">' + this.config.header + '</header>';
+		HTML += '<table class="small calendar">';
+
+		HTML += events.map(
+			function (event) {
+				var daysDiffLabel = "בעוד " + event.daysDiff + " ימים";
+				if (event.daysDiff == 0)
 					daysDiffLabel = "היום"
-				else if (ev.daysDiff == 1)
+				else if (event.daysDiff == 1)
 					daysDiffLabel = "מחר"
-				else if (ev.daysDiff == 2)
+				else if (event.daysDiff == 2)
 					daysDiffLabel = "מחרתיים"
 
-
 				return '<tr class="normal" style="color: ' +
-					(ev.color || defaults.color) +
+					(event.ev.color || self.config.color) +
 					';">' +
 					'<td class="symbol align-right"><span class="fa fa-fw fa-' +
-					(ev.symbol || defaults.symbol) +
+					(event.ev.symbol || self.config.symbol) +
 					'"></span></td>' +
 					'<td class="title" style="font-weight:normal;">' +
-					(ev.title || defaults.title) +
-					" (" + 
-					ev.yearsDiff +
+					(event.ev.title || self.config.title) +
+					" (" +
+					event.yearsDiff +
 					") " +
-					ev.eventHebDate.toString("HE", 3) +
+					event.eventHebDate.toString("HE", 3) +
 					'</td><td class="time light">' +
 					daysDiffLabel +
 					'</td></tr>';
 			}
 		).join("");
 
-		if (arrEventes.length == 0) {
-			this.scheduleUpdate(this.config.updateInterval || this.defaults.updateInterval);
-			return document.createElement("div");
-		}
-			
 		wrapper.innerHTML = HTML + "</table>";
 
-		this.scheduleUpdate(this.config.updateInterval || this.defaults.updateInterval);
-
-		this.loaded = true;
-
 		return wrapper;
-	},
-
-	handlerTimeout: null,
-
-	scheduleUpdate: function (delay) {
-
-		var self = this;
-
-		clearTimeout(this.handlerTimeout);
-
-		this.handlerTimeout = setTimeout(function () {
-			self.updateDom();
-		}, delay);
 	}
 })
